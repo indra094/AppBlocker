@@ -17,8 +17,8 @@ service has been enabled, the app enters Android Lock Task Mode.
   allowlist, so users cannot open those screens while strict mode is active.
 - Existing bucket selections and schedules continue to be enforced by the
   Accessibility service; kiosk allowlisting does not override those blocking rules.
-- Home and Overview remain available for switching among permitted apps. The
-  notification shade / quick settings are not enabled in Lock Task Mode.
+- Home and the notification shade remain available. The launcher can open permitted
+  apps, while Settings activities remain outside the Lock Task allowlist; Recents is disabled.
 - Strict mode is applied when AppBlocker resumes. After a device reboot, launch
   AppBlocker to re-enter Lock Task Mode.
 - The authenticated laptop uninstall-release action clears the Lock Task
