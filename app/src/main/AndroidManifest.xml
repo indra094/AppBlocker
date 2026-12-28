@@ -10,6 +10,12 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <intent>
+            <action android:name="android.settings.SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.ACCESSIBILITY_SETTINGS" />
+        </intent>
     </queries>
 
     <application
@@ -33,6 +39,7 @@
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
+            android:lockTaskMode="if_whitelisted"
             android:theme="@style/Theme.AppBlocker">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
