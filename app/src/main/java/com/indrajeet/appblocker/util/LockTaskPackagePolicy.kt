@@ -13,8 +13,8 @@ object LockTaskPackagePolicy {
         val blockedFromKiosk = settingsPackages.toSet()
         return (launchablePackages + appPackageName)
             .asSequence()
-            .map(String::trim)
-            .filter(String::isNotEmpty)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
             .filterNot(blockedFromKiosk::contains)
             .toSortedSet()
             .also { it.add(appPackageName) }
