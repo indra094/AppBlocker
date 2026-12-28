@@ -170,7 +170,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             manager.setLockTaskFeatures(
                 admin,
                 DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
-                    DevicePolicyManager.LOCK_TASK_FEATURE_OVERVIEW or
                     DevicePolicyManager.LOCK_TASK_FEATURE_NOTIFICATIONS
             )
             true
