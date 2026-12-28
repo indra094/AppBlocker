@@ -3,6 +3,9 @@ package com.indrajeet.appblocker.ui
 import android.app.Application
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.provider.Settings
 import android.os.UserManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,6 +18,7 @@ import com.indrajeet.appblocker.data.PolicyViolationException
 import com.indrajeet.appblocker.data.ScheduleDraft
 import com.indrajeet.appblocker.util.InstalledApp
 import com.indrajeet.appblocker.util.InstalledAppScanner
+import com.indrajeet.appblocker.util.LockTaskPackagePolicy
 import com.indrajeet.appblocker.util.ScreenTimeTracker
 import com.indrajeet.appblocker.util.WeeklyUsageSummary
 import kotlinx.coroutines.Dispatchers
@@ -121,22 +125,52 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun enforceSupervisedPolicies() {
+    /**
+     * Applies strict-mode kiosk policy when AppBlocker is provisioned as Device Owner.
+     *
+     * Every launchable app remains available so the user's normal app choices continue
+     * to work. Settings entry points are deliberately excluded; the AccessibilityService
+     * continues to enforce the user's selected blocking buckets and schedules.
+     */
+    fun enforceSupervisedPolicies(): Boolean {
         val application = getApplication<Application>()
-        val manager = application.getSystemService(DevicePolicyManager::class.java) ?: return
+        val manager = application.getSystemService(DevicePolicyManager::class.java) ?: return false
         val admin = ComponentName(application, BlockDeviceAdminReceiver::class.java)
         if (!manager.isAdminActive(admin) || !manager.isDeviceOwnerApp(application.packageName)) {
-            return
+            return false
         }
 
-        // Best-effort hardening when running as official device owner.
-        runCatching { manager.setUninstallBlocked(admin, application.packageName, true) }
-        runCatching { manager.clearUserRestriction(admin, UserManager.DISALLOW_APPS_CONTROL) }
-        runCatching { manager.clearUserRestriction(admin, USER_RESTRICTION_NO_CONFIG_SETTINGS) }
-    }
+        val packageManager = application.packageManager
+        val settingsPackages = mutableSetOf(
+            "com.android.settings",
+            "com.android.tv.settings"
+        )
+        listOf(Settings.ACTION_SETTINGS, Settings.ACTION_ACCESSIBILITY_SETTINGS).forEach { action ->
+            val settingsIntent = Intent(action)
+            packageManager.queryIntentActivities(settingsIntent, PackageManager.MATCH_ALL)
+                .forEach { resolveInfo ->
+                    settingsPackages += resolveInfo.activityInfo.packageName
+                }
+        }
 
-    companion object {
-        private const val USER_RESTRICTION_NO_CONFIG_SETTINGS = "no_config_settings"
+        val launchablePackages = InstalledAppScanner.scan(application).map { it.packageName }
+        val permittedPackages = LockTaskPackagePolicy.allowedPackages(
+            appPackageName = application.packageName,
+            launchablePackages = launchablePackages,
+            settingsPackages = settingsPackages
+        )
+
+        return runCatching {
+            manager.setUninstallBlocked(admin, application.packageName, true)
+            manager.clearUserRestriction(admin, UserManager.DISALLOW_APPS_CONTROL)
+            manager.setLockTaskPackages(admin, permittedPackages.toTypedArray())
+            manager.setLockTaskFeatures(
+                admin,
+                DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
+                    DevicePolicyManager.LOCK_TASK_FEATURE_OVERVIEW
+            )
+            true
+        }.getOrDefault(false)
     }
 
     private fun isCurrentAppDeviceAdmin(application: Application): Boolean {
