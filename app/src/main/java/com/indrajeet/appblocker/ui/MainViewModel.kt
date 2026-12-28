@@ -160,14 +160,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             settingsPackages = settingsPackages
         )
 
+        // Keep independent hardening operations best-effort so a failure in one
+        // policy does not prevent the Lock Task allowlist from being applied.
+        runCatching { manager.setUninstallBlocked(admin, application.packageName, true) }
+        runCatching { manager.clearUserRestriction(admin, UserManager.DISALLOW_APPS_CONTROL) }
+
         return runCatching {
-            manager.setUninstallBlocked(admin, application.packageName, true)
-            manager.clearUserRestriction(admin, UserManager.DISALLOW_APPS_CONTROL)
             manager.setLockTaskPackages(admin, permittedPackages.toTypedArray())
             manager.setLockTaskFeatures(
                 admin,
                 DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
-                    DevicePolicyManager.LOCK_TASK_FEATURE_OVERVIEW
+                    DevicePolicyManager.LOCK_TASK_FEATURE_OVERVIEW or
+                    DevicePolicyManager.LOCK_TASK_FEATURE_NOTIFICATIONS
             )
             true
         }.getOrDefault(false)
