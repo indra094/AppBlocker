@@ -55,7 +55,7 @@ This only works on a device that is freshly reset or otherwise meets Android's d
 ## Important setup steps
 
 0. In the same PowerShell session, set a release token used by uninstall script + app build:
-$env:APPBLOCKER_RELEASE_TOKEN = "AxrJEL8KwLu18w6QWtxHFjzCMKfu1NzsTkw1Vu2lBKI"
+$env:APPBLOCKER_RELEASE_TOKEN = "<GENERATE_A_NEW_RANDOM_TOKEN>"
 $env:ORG_GRADLE_PROJECT_appblockerLaptopReleaseToken = $env:APPBLOCKER_RELEASE_TOKEN
 1. Build and install:
    scripts/build-debug.ps1
@@ -96,12 +96,12 @@ If weekly screen time is empty, the most common causes are:
 
 ## Block device settings
 
-- There is no manual settings-guard toggle.
-- When both Accessibility and AppBlocker device admin are enabled, AppBlocker automatically blocks only settings pages that expose AppBlocker's **accessibility-service turn-off**, **uninstall**, or **device-admin deactivation** controls.
-- Other settings pages remain allowed.
-- In device-owner mode, the app also applies uninstall-blocking and clears broad app-control/config restrictions to avoid over-blocking normal settings usage.
+- In Device Owner strict mode, Android Lock Task Mode excludes Settings and Accessibility Settings from the permitted app list.
+- Ordinary launchable apps remain available; bucket app selections and schedules continue to be enforced by the Accessibility service.
+- The notification shade remains available, but Settings activities are not allowlisted.
+- Outside Device Owner strict mode, AppBlocker's AccessibilityService provides only best-effort detection/blocking of protected Settings screens; Android does not offer a supported Accessibility-only lock.
 
-Note: without device-owner mode, Android still allows users to change some security/power settings.
+Note: strict mode requires Device Owner provisioning and should be tested on each OEM/device build.
 
 ## Supported browsers for website blocking
 
@@ -193,7 +193,7 @@ You can also debug from Android Studio:
 ## Device-owner flow
 
 1. In PowerShell, set matching token values:
-   $env:APPBLOCKER_RELEASE_TOKEN = "AxrJEL8KwLu18w6QWtxHFjzCMKfu1NzsTkw1Vu2lBKI"
+   $env:APPBLOCKER_RELEASE_TOKEN = "<GENERATE_A_NEW_RANDOM_TOKEN>"
    $env:ORG_GRADLE_PROJECT_appblockerLaptopReleaseToken = $env:APPBLOCKER_RELEASE_TOKEN
 2. Build the debug APK with `scripts/build-debug.ps1`.
 3. Factory reset the Android device if needed so it can accept device-owner provisioning.
@@ -221,7 +221,7 @@ To delete only certain buckets from the laptop without uninstalling:
   scripts/delete-buckets.ps1 -BucketName Social,Games
 scripts/delete-buckets.ps1 -BucketName "no\ chess\ just\ studies"
 
-$env:APPBLOCKER_RELEASE_TOKEN = "AxrJEL8KwLu18w6QWtxHFjzCMKfu1NzsTkw1Vu2lBKI"
+$env:APPBLOCKER_RELEASE_TOKEN = "<GENERATE_A_NEW_RANDOM_TOKEN>"
 $env:ORG_GRADLE_PROJECT_appblockerLaptopReleaseToken = $env:APPBLOCKER_RELEASE_TOKEN
 scripts/uninstall.ps1 -KeepBuckets
 scripts/install.ps1
