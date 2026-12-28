@@ -7,6 +7,29 @@
 - define recurring blocking windows with date ranges inside each bucket
 - extend existing schedules without allowing reductions
 
+## Android strict mode
+
+When AppBlocker is provisioned as the Android Device Owner and its Accessibility
+service has been enabled, the app enters Android Lock Task Mode.
+
+- AppBlocker and the device's ordinary launchable apps remain available.
+- Settings and Accessibility Settings packages are excluded from the Lock Task
+  allowlist, so users cannot open those screens while strict mode is active.
+- Existing bucket selections and schedules continue to be enforced by the
+  Accessibility service; kiosk allowlisting does not override those blocking rules.
+- Home and Overview remain available for switching among permitted apps. The
+  notification shade / quick settings are not enabled in Lock Task Mode.
+- Strict mode is applied when AppBlocker resumes. After a device reboot, launch
+  AppBlocker to re-enter Lock Task Mode.
+- The authenticated laptop uninstall-release action clears the Lock Task
+  allowlist before releasing Device Owner state.
+
+Strict mode requires Device Owner provisioning. A normal Device Admin grant is
+not sufficient. Android OEMs may expose different Settings packages or system
+entry points, so verify the behavior on each supported device model. This is a
+managed-device lockdown, not a guarantee against factory reset or recovery-mode
+access.
+
 ## What this build does
 
 - Blocks selected apps when a blocking window is active by using an `AccessibilityService`.
