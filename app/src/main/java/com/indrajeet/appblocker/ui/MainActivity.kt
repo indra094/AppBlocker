@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
             contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ).orEmpty()
-        val component = "\$packageName/\${BlockAccessibilityService::class.java.name}"
+        val component = packageName + "/" + BlockAccessibilityService::class.java.name
         return enabledServices.split(':').any { it.equals(component, ignoreCase = true) }
     }
 
