@@ -1,5 +1,6 @@
 package com.indrajeet.appblocker.ui
 
+import android.app.ActivityManager
 import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
@@ -8,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import com.indrajeet.appblocker.service.BlockAccessibilityService
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -95,7 +97,25 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         viewModel.refreshManagementState()
         viewModel.refreshWeeklyUsage()
-        viewModel.enforceSupervisedPolicies()
+
+        val policiesApplied = viewModel.enforceSupervisedPolicies()
+        if (policiesApplied && isAccessibilityServiceEnabled()) {
+            val activityManager = getSystemService(ActivityManager::class.java)
+            if (activityManager?.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE) {
+                // Enter kiosk mode only after Accessibility has been enabled during setup.
+                // This avoids trapping a first-time user before the blocking service is ready.
+                runCatching { startLockTask() }
+            }
+        }
+    }
+
+    private fun isAccessibilityServiceEnabled(): Boolean {
+        val enabledServices = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val component = packageName + "/" + BlockAccessibilityService::class.java.name
+        return enabledServices.split(':').any { it.equals(component, ignoreCase = true) }
     }
 
     private fun launchSettingsSafely(

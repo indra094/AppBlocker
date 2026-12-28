@@ -50,6 +50,14 @@ class LaptopReleaseReceiver : BroadcastReceiver() {
             return
         }
 
+        // Removing AppBlocker from the Lock Task allowlist exits kiosk mode before
+        // device-owner state is released. This is only reachable through the
+        // authenticated laptop release action above.
+        if (manager.isDeviceOwnerApp(packageName)) {
+            runCatching { manager.setLockTaskPackages(admin, emptyArray()) }
+                .onFailure { Log.e(TAG, "Failed to clear Lock Task allowlist.", it) }
+        }
+
         // First, remove hardening policies so uninstall can proceed.
         runCatching { manager.setUninstallBlocked(admin, packageName, false) }
         runCatching { manager.clearUserRestriction(admin, UserManager.DISALLOW_APPS_CONTROL) }
