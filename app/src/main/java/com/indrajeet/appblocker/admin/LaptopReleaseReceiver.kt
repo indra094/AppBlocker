@@ -50,13 +50,6 @@ class LaptopReleaseReceiver : BroadcastReceiver() {
             return
         }
 
-        // Remove the Accessibility configuration restriction before releasing ownership.
-        runCatching { manager.clearUserRestriction(admin, UserManager.DISALLOW_CONFIG_ACCESSIBILITY) }
-            .onFailure { Log.e(TAG, "Failed to clear Accessibility settings restriction.", it) }
-
-        // Removing AppBlocker from the Lock Task allowlist exits kiosk mode before
-        // device-owner state is released. This is only reachable through the
-        // authenticated laptop release action above.
         if (manager.isDeviceOwnerApp(packageName)) {
             runCatching { manager.setLockTaskPackages(admin, emptyArray()) }
                 .onFailure { Log.e(TAG, "Failed to clear Lock Task allowlist.", it) }
