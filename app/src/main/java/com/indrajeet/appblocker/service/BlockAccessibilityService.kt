@@ -170,13 +170,15 @@ class BlockAccessibilityService : AccessibilityService() {
         disconnectMeetCallWhenBlocked(activePackage, now)
 
         val foregroundPackage = activePackage ?: return
-        if (foregroundPackage in settingsPackages && isProtectedAccessibilityManagementScreen()) {
+        if (foregroundPackage in settingsPackages && isProtectedAppManagementScreen()) {
+            // Keep the Settings page covered instead of only sending the user Home.
+            // This makes reopening the same management page trigger the guard again.
             triggerBlock(
-                reason = "Protected accessibility setting blocked",
+                reason = "AppBlocker management settings are protected by Strict Mode",
                 target = foregroundPackage,
-                forceHome = true,
-                minIntervalMs = 0,
-                showBlockedScreen = false
+                forceHome = false,
+                minIntervalMs = 500,
+                showBlockedScreen = true
             )
             return
         }
@@ -298,13 +300,28 @@ class BlockAccessibilityService : AccessibilityService() {
     private fun isPackageBlocked(packageName: String, now: ZonedDateTime): Boolean =
         RuleEvaluator.activeBucketForPackage(ruleSnapshot, packageName, now) != null
 
-    private fun isProtectedAccessibilityManagementScreen(): Boolean {
+    private fun isProtectedAppManagementScreen(): Boolean {
         if (!isManagementProtectionActive()) {
             return false
         }
-        val root = rootInActiveWindow ?: return false
-        val haystack = StringBuilder(1024)
-        appendNodeStrings(root, haystack, depth = 0, maxDepth = 6, maxChars = 4000)
+
+        // Settings may expose the page as a search result, a detail screen, or a
+        // separate accessibility window. Inspect all currently accessible roots.
+        val roots = buildList {
+            rootInActiveWindow?.let(::add)
+            runCatching { windows }.getOrNull().orEmpty().forEach { window ->
+                runCatching { window.root }.getOrNull()?.let(::add)
+            }
+        }.distinctBy { it.windowId }
+
+        if (roots.isEmpty()) {
+            return false
+        }
+
+        val haystack = StringBuilder(2048)
+        roots.forEach { root ->
+            appendNodeStrings(root, haystack, depth = 0, maxDepth = 8, maxChars = 12_000)
+        }
         val normalized = haystack.toString().lowercase(Locale.US)
 
         val appMarkers = listOf(
@@ -312,15 +329,21 @@ class BlockAccessibilityService : AccessibilityService() {
             getString(R.string.app_name).lowercase(Locale.US),
             getString(R.string.service_label).lowercase(Locale.US)
         )
-        val accessibilityMarkers = listOf(
+        val managementMarkers = listOf(
             "accessibility",
             "accessibility service",
             "accessibility services",
-            "downloaded apps"
+            "downloaded apps",
+            "app info",
+            "app details",
+            "device admin",
+            "device administrator",
+            "uninstall",
+            "force stop"
         )
         val hasAppMarker = appMarkers.any { normalized.contains(it) }
-        val hasAccessibilityMarker = accessibilityMarkers.any { normalized.contains(it) }
-        return hasAppMarker && hasAccessibilityMarker
+        val hasManagementMarker = managementMarkers.any { normalized.contains(it) }
+        return hasAppMarker && hasManagementMarker
     }
 
     private fun isManagementProtectionActive(): Boolean {
@@ -372,10 +395,20 @@ class BlockAccessibilityService : AccessibilityService() {
             "com.android.settings",
             "com.android.tv.settings"
         )
-        val settingsIntent = Intent(Settings.ACTION_SETTINGS)
-        val activities = packageManager.queryIntentActivities(settingsIntent, 0)
-        activities.forEach { info ->
-            discovered.add(info.activityInfo.packageName)
+        listOf(
+            Settings.ACTION_SETTINGS,
+            Settings.ACTION_ACCESSIBILITY_SETTINGS,
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Settings.ACTION_SECURITY_SETTINGS
+        ).forEach { action ->
+            val settingsIntent = Intent(action).apply {
+                if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) {
+                    data = Uri.parse("package:$packageName")
+                }
+            }
+            packageManager.queryIntentActivities(settingsIntent, 0).forEach { info ->
+                discovered.add(info.activityInfo.packageName)
+            }
         }
         return discovered
     }
