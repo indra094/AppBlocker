@@ -924,9 +924,9 @@ private fun ManagementSetupDialog(
                 }
                 Text(
                     if (accessibilityEnabled) {
-                        "Accessibility turn-off screens are blocked while the service is active."
+                        "AppBlocker covers its Accessibility, App info, and Device Admin settings screens while this service is active. This is best-effort protection, not a system-level lock."
                     } else {
-                        "Enable accessibility once; after that, AppBlocker will stop opening its Accessibility settings page."
+                        "Enable Accessibility to activate app blocking and best-effort protection of AppBlocker's management settings."
                     },
                     style = MaterialTheme.typography.bodySmall
                 )
