@@ -161,7 +161,13 @@ class BlockAccessibilityService : AccessibilityService() {
     }
 
     private fun evaluateCurrentContext() {
-        val activePackage = activeWindowPackageName() ?: currentPackage
+        val activeRootPackage = rootInActiveWindow?.packageName?.toString()
+        // Do not reuse a stale Settings package while one of AppBlocker's own
+        // activities (including BlockedActivity) is in the foreground.
+        if (activeRootPackage == packageName) {
+            return
+        }
+        val activePackage = activeRootPackage ?: currentPackage
         if (activePackage != null) {
             currentPackage = activePackage
         }
