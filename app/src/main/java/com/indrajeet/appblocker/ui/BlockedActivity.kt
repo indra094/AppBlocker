@@ -83,18 +83,27 @@ private fun BlockedScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            val isManagementProtection = reason.contains("management settings", ignoreCase = true)
             Text(
-                text = "Blocked right now",
+                text = if (isManagementProtection) "Strict Mode is protecting AppBlocker" else "Blocked right now",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "$reason: $target",
+                text = if (isManagementProtection) {
+                    "AppBlocker's Accessibility, app-info, and device-admin settings are protected while its Accessibility service is running."
+                } else {
+                    "$reason: $target"
+                },
                 modifier = Modifier.padding(top = 12.dp),
                 style = MaterialTheme.typography.bodyLarge
             )
             Text(
-                text = "This item is inside an active blocking window.",
+                text = if (isManagementProtection) {
+                    "Return to AppBlocker to manage your blocking rules. This protection is best-effort and stops working if the Accessibility service is disabled."
+                } else {
+                    "This item is inside an active blocking window."
+                },
                 modifier = Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodyMedium
             )
