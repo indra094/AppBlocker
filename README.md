@@ -55,7 +55,7 @@ This only works on a device that is freshly reset or otherwise meets Android's d
 ## Important setup steps
 
 0. In the same PowerShell session, set a release token used by uninstall script + app build:
-$env:APPBLOCKER_RELEASE_TOKEN = "<GENERATE_A_NEW_RANDOM_TOKEN>"
+$env:APPBLOCKER_RELEASE_TOKEN = "indra123"
 $env:ORG_GRADLE_PROJECT_appblockerLaptopReleaseToken = $env:APPBLOCKER_RELEASE_TOKEN
 1. Build and install:
    scripts/build-debug.ps1
