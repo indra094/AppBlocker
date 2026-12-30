@@ -334,21 +334,28 @@ class BlockAccessibilityService : AccessibilityService() {
             getString(R.string.app_name).lowercase(Locale.US),
             getString(R.string.service_label).lowercase(Locale.US)
         )
-        val managementMarkers = listOf(
-            "accessibility",
-            "accessibility service",
-            "accessibility services",
-            "downloaded apps",
+        val hasAppMarker = appMarkers.any { normalized.contains(it) }
+
+        // Do not require AppBlocker's label to be present on Accessibility
+        // settings pages. Android/OEM versions often omit the selected service
+        // name from the accessibility tree, which previously let users reach
+        // the page and switch the service off.
+        val isAccessibilitySettingsPage = normalized.contains("accessibility")
+
+        // App-specific management pages remain guarded by requiring an
+        // AppBlocker marker, so ordinary app details and admin pages stay usable.
+        val appManagementMarkers = listOf(
             "app info",
             "app details",
-            "device admin",
-            "device administrator",
             "uninstall",
-            "force stop"
+            "force stop",
+            "device admin",
+            "device administrator"
         )
-        val hasAppMarker = appMarkers.any { normalized.contains(it) }
-        val hasManagementMarker = managementMarkers.any { normalized.contains(it) }
-        return hasAppMarker && hasManagementMarker
+        val isAppManagementPage = hasAppMarker &&
+            appManagementMarkers.any { normalized.contains(it) }
+
+        return isAccessibilitySettingsPage || isAppManagementPage
     }
 
     private fun isManagementProtectionActive(): Boolean {
