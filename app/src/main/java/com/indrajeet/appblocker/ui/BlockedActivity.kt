@@ -83,7 +83,7 @@ private fun BlockedScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            val isManagementProtection = reason.contains("management settings", ignoreCase = true)
+            val isManagementProtection = reason.contains("strict mode", ignoreCase = true)
             Text(
                 text = if (isManagementProtection) "Strict Mode is protecting AppBlocker" else "Blocked right now",
                 style = MaterialTheme.typography.headlineMedium,
@@ -91,7 +91,7 @@ private fun BlockedScreen(
             )
             Text(
                 text = if (isManagementProtection) {
-                    "AppBlocker's Accessibility, app-info, and device-admin settings are protected while its Accessibility service is running."
+                    "Android Settings is blocked while any bucket with targets has an active schedule."
                 } else {
                     "$reason: $target"
                 },
@@ -100,7 +100,7 @@ private fun BlockedScreen(
             )
             Text(
                 text = if (isManagementProtection) {
-                    "Return to AppBlocker to manage your blocking rules. This protection is best-effort and stops working if the Accessibility service is disabled."
+                    "This protection turns off automatically when all bucket schedules end. Return to AppBlocker to manage your rules. Protection requires the Accessibility service to remain enabled."
                 } else {
                     "This item is inside an active blocking window."
                 },
