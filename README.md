@@ -94,14 +94,17 @@ If weekly screen time is empty, the most common causes are:
 - usage access is off
 - there has not been enough recorded device usage yet during the current week
 
-## Block device settings
+## Protect AppBlocker management settings without Device Owner
 
-- In Device Owner strict mode, Android Lock Task Mode excludes Settings and Accessibility Settings from the permitted app list.
-- Ordinary launchable apps remain available; bucket app selections and schedules continue to be enforced by the Accessibility service.
-- The notification shade remains available, but Settings activities are not allowlisted.
-- Outside Device Owner strict mode, AppBlocker's AccessibilityService provides only best-effort detection/blocking of protected Settings screens; Android does not offer a supported Accessibility-only lock.
+When AppBlocker's Accessibility service is enabled, it watches Settings windows for AppBlocker's own management screens, including:
 
-Note: strict mode requires Device Owner provisioning and should be tested on each OEM/device build.
+- AppBlocker's Accessibility-service entry and toggle
+- AppBlocker's App info page
+- AppBlocker's Device Admin entry
+
+When one of those screens is detected, AppBlocker opens its blocking screen over Settings. The guard inspects the accessible UI text across active windows so it can recognize common Settings search-result and detail-page layouts.
+
+This is **best-effort deterrence**, not an Android-enforced lock. It only works while AppBlocker's Accessibility service is running and Android exposes the relevant screen content to the service. A user may still bypass it through device-specific system flows, Safe Mode, force-stopping/disabling the service, or other paths that Android does not expose to Accessibility. Device Owner + Lock Task remains the stronger managed-device option, but is not required for this Accessibility-based guard. Test on each supported OEM/device build.
 
 ## Supported browsers for website blocking
 
