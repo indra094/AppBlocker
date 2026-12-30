@@ -11,7 +11,6 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.indrajeet.appblocker.AppBlockerApplication
-import com.indrajeet.appblocker.R
 import com.indrajeet.appblocker.blocking.RuleEvaluator
 import com.indrajeet.appblocker.blocking.RuleSnapshot
 import com.indrajeet.appblocker.ui.BlockedActivity
@@ -176,11 +175,18 @@ class BlockAccessibilityService : AccessibilityService() {
         disconnectMeetCallWhenBlocked(activePackage, now)
 
         val foregroundPackage = activePackage ?: return
-        if (foregroundPackage in settingsPackages && isProtectedAppManagementScreen()) {
-            // Keep the Settings page covered instead of only sending the user Home.
-            // This makes reopening the same management page trigger the guard again.
+        val snapshot = ruleSnapshot
+
+        // Strict Mode is automatic: it is active whenever at least one bucket
+        // containing a target has a currently active schedule. It protects the
+        // entire Settings app, not only the Accessibility or AppBlocker pages.
+        val strictModeActive = snapshot.buckets.any { bucket ->
+            (bucket.blockedPackages.isNotEmpty() || bucket.blockedHosts.isNotEmpty()) &&
+                RuleEvaluator.isBlockingActive(bucket.schedules, now)
+        }
+        if (foregroundPackage in settingsPackages && strictModeActive) {
             triggerBlock(
-                reason = "AppBlocker management settings are protected by Strict Mode",
+                reason = "Strict Mode is active while a bucket schedule is running",
                 target = foregroundPackage,
                 forceHome = false,
                 minIntervalMs = 500,
@@ -188,7 +194,6 @@ class BlockAccessibilityService : AccessibilityService() {
             )
             return
         }
-        val snapshot = ruleSnapshot
         if (snapshot.buckets.isEmpty()) {
             return
         }
@@ -305,95 +310,6 @@ class BlockAccessibilityService : AccessibilityService() {
 
     private fun isPackageBlocked(packageName: String, now: ZonedDateTime): Boolean =
         RuleEvaluator.activeBucketForPackage(ruleSnapshot, packageName, now) != null
-
-    private fun isProtectedAppManagementScreen(): Boolean {
-        if (!isManagementProtectionActive()) {
-            return false
-        }
-
-        // Settings may expose the page as a search result, a detail screen, or a
-        // separate accessibility window. Inspect all currently accessible roots.
-        val roots = mutableListOf<AccessibilityNodeInfo>()
-        rootInActiveWindow?.let { roots.add(it) }
-        runCatching { windows }.getOrNull().orEmpty().forEach { window ->
-            runCatching { window.root }.getOrNull()?.let { roots.add(it) }
-        }
-
-        if (roots.isEmpty()) {
-            return false
-        }
-
-        val haystack = StringBuilder(2048)
-        roots.forEach { root ->
-            appendNodeStrings(root, haystack, depth = 0, maxDepth = 8, maxChars = 12_000)
-        }
-        val normalized = haystack.toString().lowercase(Locale.US)
-
-        val appMarkers = listOf(
-            packageName.lowercase(Locale.US),
-            getString(R.string.app_name).lowercase(Locale.US),
-            getString(R.string.service_label).lowercase(Locale.US)
-        )
-        val managementMarkers = listOf(
-            "accessibility",
-            "accessibility service",
-            "accessibility services",
-            "downloaded apps",
-            "app info",
-            "app details",
-            "device admin",
-            "device administrator",
-            "uninstall",
-            "force stop"
-        )
-        val hasAppMarker = appMarkers.any { normalized.contains(it) }
-        val hasManagementMarker = managementMarkers.any { normalized.contains(it) }
-        return hasAppMarker && hasManagementMarker
-    }
-
-    private fun isManagementProtectionActive(): Boolean {
-        val enabledServices = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ).orEmpty()
-        return enabledServices.contains(
-            "$packageName/${BlockAccessibilityService::class.java.name}",
-            ignoreCase = true
-        )
-    }
-
-    private fun appendNodeStrings(
-        node: AccessibilityNodeInfo?,
-        accumulator: StringBuilder,
-        depth: Int,
-        maxDepth: Int,
-        maxChars: Int
-    ) {
-        if (node == null || depth > maxDepth || accumulator.length >= maxChars) {
-            return
-        }
-        node.viewIdResourceName?.let {
-            accumulator.append(it).append('\n')
-        }
-        node.text?.toString()?.let {
-            accumulator.append(it).append('\n')
-        }
-        node.contentDescription?.toString()?.let {
-            accumulator.append(it).append('\n')
-        }
-        for (index in 0 until node.childCount) {
-            appendNodeStrings(
-                node = node.getChild(index),
-                accumulator = accumulator,
-                depth = depth + 1,
-                maxDepth = maxDepth,
-                maxChars = maxChars
-            )
-            if (accumulator.length >= maxChars) {
-                return
-            }
-        }
-    }
 
     private fun discoverSettingsPackages(): Set<String> {
         val discovered = mutableSetOf(
