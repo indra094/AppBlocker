@@ -48,6 +48,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +77,7 @@ import com.indrajeet.appblocker.data.BlockBucketEntity
 import com.indrajeet.appblocker.data.BlockScheduleEntity
 import com.indrajeet.appblocker.data.BucketDetails
 import com.indrajeet.appblocker.data.ScheduleDraft
+import com.indrajeet.appblocker.blocking.RuleEvaluator
 import com.indrajeet.appblocker.service.BlockAccessibilityService
 import com.indrajeet.appblocker.service.BlockNotificationListenerService
 import com.indrajeet.appblocker.util.DayMask
@@ -86,8 +88,10 @@ import com.indrajeet.appblocker.util.WeeklyUsageSummary
 import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import kotlin.math.max
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 /**
  * Serializes the schedules currently shown on the home screen.
@@ -155,6 +159,14 @@ fun HomeScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var permissionRefreshTick by remember { mutableIntStateOf(0) }
+    var scheduleClock by remember { mutableStateOf(ZonedDateTime.now()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            scheduleClock = ZonedDateTime.now()
+            delay(15_000)
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -222,6 +234,13 @@ fun HomeScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item {
+                CurrentActiveBucketsCard(
+                    activeBucketNames = uiState.buckets
+                        .filter { RuleEvaluator.isBlockingActive(it.schedules, scheduleClock) }
+                        .map { it.bucket.name }
+                )
+            }
             item {
                 PermissionCard(
                     accessibilityEnabled = accessibilityEnabled,
@@ -386,6 +405,28 @@ fun HomeScreen(
         )
     }
 
+}
+
+
+@Composable
+private fun CurrentActiveBucketsCard(activeBucketNames: List<String>) {
+    ElevatedCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("Currently active bucket${if (activeBucketNames.size == 1) "" else "s"}", fontWeight = FontWeight.Bold)
+            if (activeBucketNames.isEmpty()) {
+                Text("No blocking bucket is active right now.", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                activeBucketNames.forEach { name ->
+                    Text("• $name", style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+    }
 }
 
 @Composable
