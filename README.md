@@ -94,17 +94,18 @@ If weekly screen time is empty, the most common causes are:
 - usage access is off
 - there has not been enough recorded device usage yet during the current week
 
-## Protect AppBlocker management settings without Device Owner
+## Automatic Strict Mode without Device Owner
 
-When AppBlocker's Accessibility service is enabled, it watches Settings windows for AppBlocker's own management screens, including:
+Strict Mode activates automatically whenever at least one bucket that contains an app or website target has a currently active schedule. No separate toggle is required.
 
-- AppBlocker's Accessibility-service entry and toggle
-- AppBlocker's App info page
-- AppBlocker's Device Admin entry
+While active:
 
-When one of those screens is detected, AppBlocker opens its blocking screen over Settings. The guard inspects the accessible UI text across active windows so it can recognize common Settings search-result and detail-page layouts.
+- Opening Android Settings (including Accessibility, App info, uninstall, Force Stop, and Device Admin screens) brings AppBlocker's blocking screen to the foreground.
+- Existing app and website blocking continues to follow each bucket's own schedule.
+- Strict Mode switches off automatically when no targeted bucket has an active schedule. You can then open Settings normally.
+- The blocking screen's **Go Home** action remains available; it does not disable the active schedule.
 
-This is **best-effort deterrence**, not an Android-enforced lock. It only works while AppBlocker's Accessibility service is running and Android exposes the relevant screen content to the service. A user may still bypass it through device-specific system flows, Safe Mode, force-stopping/disabling the service, or other paths that Android does not expose to Accessibility. Device Owner + Lock Task remains the stronger managed-device option, but is not required for this Accessibility-based guard. Test on each supported OEM/device build.
+This uses the Accessibility service and is **best-effort deterrence**, not an Android-enforced lock. It only works while AppBlocker's Accessibility service is running and Android exposes the foreground package to the service. Android may still permit bypasses through Safe Mode, force-stop/service disabling, alternate system entry points, or OEM-specific behavior. Device Owner + Lock Task remains the stronger managed-device option and requires eligible provisioning; this automatic mode does not require a factory reset or Device Owner. Test on each supported device model.
 
 ## Supported browsers for website blocking
 
