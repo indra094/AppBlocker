@@ -15,22 +15,19 @@ service has been enabled, the app enters Android Lock Task Mode.
 - AppBlocker and the device's ordinary launchable apps remain available.
 - Settings and Accessibility Settings packages are excluded from the Lock Task
   allowlist.
-- Android's `DISALLOW_CONFIG_ACCESSIBILITY` device-owner restriction is also
-  enabled after AppBlocker's Accessibility service is first enabled. This is the
-  primary protection against changing or disabling Accessibility services through
-  Settings, including when Settings is reached through system search or the
-  notification shade.
-- The Accessibility restriction remains in place if the service is subsequently
-  reported as disabled; it is cleared only by the authenticated laptop
-  uninstall-release action. This prevents a disable-then-reenable bypass.
+- The first time AppBlocker detects that its Accessibility service is enabled, it
+  persists that setup milestone. On every later AppBlocker resume, it re-enters
+  Lock Task Mode even if the service has since been switched off. This prevents
+  disabling the service from also disabling kiosk enforcement on the next return
+  to AppBlocker.
 - Existing bucket selections and schedules continue to be enforced by the
   Accessibility service; kiosk allowlisting does not override those blocking rules.
 - Home and the notification shade remain available. The launcher can open permitted
   apps, while Settings activities remain outside the Lock Task allowlist; Recents is disabled.
 - Strict mode is applied when AppBlocker resumes. After a device reboot, launch
   AppBlocker to re-enter Lock Task Mode.
-- The authenticated laptop uninstall-release action clears the Accessibility
-  configuration restriction and Lock Task allowlist before releasing Device Owner state.
+- The authenticated laptop uninstall-release action clears the Lock Task allowlist
+  before releasing Device Owner state.
 
 Strict mode requires Device Owner provisioning. A normal Device Admin grant is
 not sufficient. Android OEMs may expose different Settings packages or system
@@ -105,7 +102,7 @@ If weekly screen time is empty, the most common causes are:
 ## Block device settings
 
 - In Device Owner strict mode, Settings and Accessibility Settings are excluded from the Lock Task allowlist.
-- After AppBlocker's Accessibility service is enabled, Android's `DISALLOW_CONFIG_ACCESSIBILITY` user restriction blocks changing Accessibility service configuration. This is applied by Device Owner and remains active until the authenticated uninstall-release action.
+- Once Accessibility setup has been completed, Lock Task is re-entered whenever AppBlocker resumes, even if its Accessibility service was turned off while the app was away.
 - Ordinary launchable apps remain available; bucket app selections and schedules continue to be enforced by the Accessibility service.
 - The notification shade remains available, but Settings activities are not allowlisted.
 - Outside Device Owner strict mode, AppBlocker's AccessibilityService provides only best-effort detection/blocking of protected Settings screens; Android does not offer a supported Accessibility-only lock.
@@ -169,7 +166,7 @@ The project is configured for:
 
 If you see this warning during build:
 
-- `Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK file of version 4 was encountered.`
+- `Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered.`
 
 it usually means Android Studio and the Android command-line SDK tools are from different release times. The APK can still build, but updating the command-line tools is recommended.
 
