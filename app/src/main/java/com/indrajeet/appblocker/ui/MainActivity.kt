@@ -9,7 +9,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import com.indrajeet.appblocker.service.BlockAccessibilityService
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -99,23 +98,15 @@ class MainActivity : ComponentActivity() {
         viewModel.refreshWeeklyUsage()
 
         val policiesApplied = viewModel.enforceSupervisedPolicies()
-        if (policiesApplied && isAccessibilityServiceEnabled()) {
+        if (policiesApplied && viewModel.shouldKeepLockTaskActive()) {
             val activityManager = getSystemService(ActivityManager::class.java)
             if (activityManager?.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE) {
-                // Enter kiosk mode only after Accessibility has been enabled during setup.
-                // This avoids trapping a first-time user before the blocking service is ready.
+                // Re-enter kiosk mode even if the Accessibility service was switched off.
+                // First-time setup remains possible until the service has been enabled once.
                 runCatching { startLockTask() }
+                    .onFailure { android.util.Log.e(TAG, "Failed to enter Lock Task mode.", it) }
             }
         }
-    }
-
-    private fun isAccessibilityServiceEnabled(): Boolean {
-        val enabledServices = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ).orEmpty()
-        val component = packageName + "/" + BlockAccessibilityService::class.java.name
-        return enabledServices.split(':').any { it.equals(component, ignoreCase = true) }
     }
 
     private fun launchSettingsSafely(
@@ -164,5 +155,9 @@ class MainActivity : ComponentActivity() {
     private fun isIgnoringBatteryOptimizations(): Boolean {
         val powerManager = getSystemService(PowerManager::class.java) ?: return false
         return powerManager.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    companion object {
+        private const val TAG = "MainActivity"
     }
 }
