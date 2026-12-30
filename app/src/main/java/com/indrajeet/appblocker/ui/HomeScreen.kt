@@ -89,6 +89,45 @@ import java.time.LocalDate
 import kotlin.math.max
 import kotlinx.coroutines.launch
 
+/**
+ * Serializes the schedules currently shown on the home screen.
+ *
+ * Keep this export independent of Room entity IDs so it can be inspected or
+ * processed on another device.
+ */
+private fun buildScheduleExportJson(buckets: List<BucketDetails>): String {
+    val exportedBuckets = JSONArray()
+    buckets.forEach { details ->
+        val exportedSchedules = JSONArray()
+        details.schedules.forEach { schedule ->
+            val item = JSONObject()
+                .put("label", schedule.label)
+                .put("daysOfWeekMask", schedule.daysOfWeekMask)
+                .put("startMinute", schedule.startMinute)
+                .put("endMinute", schedule.endMinute)
+                .put("startDateEpochDay", schedule.startDateEpochDay)
+            item.put(
+                "endDateEpochDay",
+                schedule.endDateEpochDay?.let { it } ?: JSONObject.NULL
+            )
+            exportedSchedules.put(item)
+        }
+
+        exportedBuckets.put(
+            JSONObject()
+                .put("name", details.bucket.name)
+                .put("schedules", exportedSchedules)
+        )
+    }
+
+    return JSONObject()
+        .put("format", "appblocker-schedules")
+        .put("version", 1)
+        .put("exportedAt", System.currentTimeMillis())
+        .put("buckets", exportedBuckets)
+        .toString(2)
+}
+
 private enum class UsageGraphMode {
     Line,
     Bars
