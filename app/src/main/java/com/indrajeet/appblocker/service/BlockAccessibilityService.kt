@@ -200,7 +200,7 @@ class BlockAccessibilityService : AccessibilityService() {
                 target = foregroundPackage,
                 forceHome = true,
                 minIntervalMs = 0,
-                showBlockedScreen = false
+                showBlockedScreen = true
             )
             return
         }
