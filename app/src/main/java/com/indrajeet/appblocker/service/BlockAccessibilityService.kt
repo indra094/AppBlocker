@@ -313,12 +313,11 @@ class BlockAccessibilityService : AccessibilityService() {
 
         // Settings may expose the page as a search result, a detail screen, or a
         // separate accessibility window. Inspect all currently accessible roots.
-        val roots = buildList {
-            rootInActiveWindow?.let(::add)
-            runCatching { windows }.getOrNull().orEmpty().forEach { window ->
-                runCatching { window.root }.getOrNull()?.let(::add)
-            }
-        }.distinctBy { it.windowId }
+        val roots = mutableListOf<AccessibilityNodeInfo>()
+        rootInActiveWindow?.let { roots.add(it) }
+        runCatching { windows }.getOrNull().orEmpty().forEach { window ->
+            runCatching { window.root }.getOrNull()?.let { roots.add(it) }
+        }
 
         if (roots.isEmpty()) {
             return false
