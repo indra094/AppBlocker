@@ -176,11 +176,18 @@ class BlockAccessibilityService : AccessibilityService() {
         disconnectMeetCallWhenBlocked(activePackage, now)
 
         val foregroundPackage = activePackage ?: return
-        if (foregroundPackage in settingsPackages && isProtectedAppManagementScreen()) {
-            // Keep the Settings page covered instead of only sending the user Home.
-            // This makes reopening the same management page trigger the guard again.
+        val snapshot = ruleSnapshot
+
+        // Strict Mode is automatic: it is active whenever at least one bucket
+        // containing a target has a currently active schedule. It protects the
+        // entire Settings app, not only the Accessibility or AppBlocker pages.
+        val strictModeActive = snapshot.buckets.any { bucket ->
+            (bucket.blockedPackages.isNotEmpty() || bucket.blockedHosts.isNotEmpty()) &&
+                RuleEvaluator.isBlockingActive(bucket.schedules, now)
+        }
+        if (foregroundPackage in settingsPackages && strictModeActive) {
             triggerBlock(
-                reason = "AppBlocker management settings are protected by Strict Mode",
+                reason = "Strict Mode is active while a bucket schedule is running",
                 target = foregroundPackage,
                 forceHome = false,
                 minIntervalMs = 500,
@@ -188,7 +195,6 @@ class BlockAccessibilityService : AccessibilityService() {
             )
             return
         }
-        val snapshot = ruleSnapshot
         if (snapshot.buckets.isEmpty()) {
             return
         }
