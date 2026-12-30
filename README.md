@@ -7,7 +7,7 @@
 - define recurring blocking windows with date ranges inside each bucket
 - extend existing schedules without allowing reductions
 
-## Android strict mode
+## Android Device Owner kiosk mode
 
 When AppBlocker is provisioned as the Android Device Owner and its Accessibility
 service has been enabled, the app enters Android Lock Task Mode.
