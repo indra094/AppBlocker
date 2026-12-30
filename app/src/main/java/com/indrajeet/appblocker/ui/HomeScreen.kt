@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import android.os.PowerManager
 import android.provider.Settings
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Lock
@@ -155,6 +157,7 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val bucketListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -228,6 +231,7 @@ fun HomeScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         LazyColumn(
+            state = bucketListState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -236,9 +240,17 @@ fun HomeScreen(
         ) {
             item {
                 CurrentActiveBucketsCard(
-                    activeBucketNames = uiState.buckets
-                        .filter { RuleEvaluator.isBlockingActive(it.schedules, scheduleClock) }
-                        .map { it.bucket.name }
+                    activeBuckets = uiState.buckets.filter {
+                        RuleEvaluator.isBlockingActive(it.schedules, scheduleClock)
+                    },
+                    onBucketClick = { selectedBucket ->
+                        val bucketIndex = uiState.buckets.indexOfFirst {
+                            it.bucket.id == selectedBucket.bucket.id
+                        }
+                        if (bucketIndex >= 0) {
+                            scope.launch { bucketListState.animateScrollToItem(3 + bucketIndex) }
+                        }
+                    }
                 )
             }
             item {
@@ -409,7 +421,10 @@ fun HomeScreen(
 
 
 @Composable
-private fun CurrentActiveBucketsCard(activeBucketNames: List<String>) {
+private fun CurrentActiveBucketsCard(
+    activeBuckets: List<BucketDetails>,
+    onBucketClick: (BucketDetails) -> Unit
+) {
     ElevatedCard {
         Column(
             modifier = Modifier
@@ -417,12 +432,20 @@ private fun CurrentActiveBucketsCard(activeBucketNames: List<String>) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("Currently active bucket${if (activeBucketNames.size == 1) "" else "s"}", fontWeight = FontWeight.Bold)
-            if (activeBucketNames.isEmpty()) {
+            Text("Currently active bucket${if (activeBuckets.size == 1) "" else "s"}", fontWeight = FontWeight.Bold)
+            if (activeBuckets.isEmpty()) {
                 Text("No blocking bucket is active right now.", style = MaterialTheme.typography.bodyMedium)
             } else {
-                activeBucketNames.forEach { name ->
-                    Text("• $name", style = MaterialTheme.typography.bodyLarge)
+                activeBuckets.forEach { bucket ->
+                    Text(
+                        text = "• ${bucket.bucket.name}  ›",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onBucketClick(bucket) }
+                            .padding(vertical = 4.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
