@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.os.UserManager
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.indrajeet.appblocker.AppBlockerApplication
@@ -128,9 +129,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * Applies strict-mode kiosk policy when AppBlocker is provisioned as Device Owner.
      *
-     * Every launchable app remains available so the user's normal app choices continue
-     * to work. Settings entry points are deliberately excluded; the AccessibilityService
-     * continues to enforce the user's selected blocking buckets and schedules.
+     * Once AppBlocker's Accessibility service is enabled, DISALLOW_CONFIG_ACCESSIBILITY
+     * prevents the user from changing Accessibility-service settings through Settings.
+     * The restriction is intentionally not cleared if the service later appears disabled:
+     * doing so would let a user bypass the protection by toggling the service off.
      */
     fun enforceSupervisedPolicies(): Boolean {
         val application = getApplication<Application>()
@@ -160,6 +162,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             settingsPackages = settingsPackages
         )
 
+        // Do not apply this during first-time setup; the user must first enable the service.
+        // Once applied, keep it in place until the authenticated uninstall-release action.
+        if (isAccessibilityServiceEnabled(application)) {
+            runCatching {
+                manager.addUserRestriction(admin, UserManager.DISALLOW_CONFIG_ACCESSIBILITY)
+            }.onFailure {
+                Log.e(TAG, "Failed to restrict Accessibility settings.", it)
+            }
+        }
+
         // Keep independent hardening operations best-effort so a failure in one
         // policy does not prevent the Lock Task allowlist from being applied.
         runCatching { manager.setUninstallBlocked(admin, application.packageName, true) }
@@ -176,6 +188,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }.getOrDefault(false)
     }
 
+    private fun isAccessibilityServiceEnabled(application: Application): Boolean {
+        val enabledServices = Settings.Secure.getString(
+            application.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val component = application.packageName + "/" +
+            com.indrajeet.appblocker.service.BlockAccessibilityService::class.java.name
+        return enabledServices.split(':').any { it.equals(component, ignoreCase = true) }
+    }
+
     private fun isCurrentAppDeviceAdmin(application: Application): Boolean {
         val manager = application.getSystemService(DevicePolicyManager::class.java) ?: return false
         val admin = ComponentName(application, BlockDeviceAdminReceiver::class.java)
@@ -186,5 +208,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val manager = application.getSystemService(DevicePolicyManager::class.java) ?: return false
         val admin = ComponentName(application, BlockDeviceAdminReceiver::class.java)
         return manager.isAdminActive(admin) && manager.isDeviceOwnerApp(application.packageName)
+    }
+
+    companion object {
+        private const val TAG = "MainViewModel"
     }
 }
